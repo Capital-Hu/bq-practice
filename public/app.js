@@ -14,6 +14,8 @@ const state = {
   show: { question: false, topic: false }, // hidden until asked for, as in a real interview
   recent: [],           // topic ids already drawn, newest last
   showStory: false,
+  showTakes: false,     // the list of recordings under a question
+  openTakes: new Set(), // take ids that are expanded
   phase: 'idle',        // idle | starting | recording | saving
   unsaved: null,        // { blob, seconds, topic, question } when an upload failed
   busy: new Map(),      // take id -> 'running' | error message, for transcripts
@@ -166,6 +168,8 @@ async function upload() {
       state.takes.unshift(take);
       state.unsaved = null;
       state.show = { question: true, topic: true }; // answered, so nothing left to spoil
+      state.showTakes = true; // open the new take so its transcript and feedback are in view
+      state.openTakes = new Set([take.id]);
       transcribe(take.id, true);
     } catch (e) {
       toast(`Could not save: ${e.message}. Your recording is still here, so you can try again.`);
@@ -221,7 +225,9 @@ async function remove(take) {
 function refreshTake(id) {
   const take = state.takes.find((t) => t.id === id);
   const card = document.querySelector(`[data-take="${id}"]`);
-  if (take && card) card.querySelector('.text').replaceWith(takeText(take, card.querySelector('audio')));
+  if (!take || !card) return;
+  card.querySelector('.text').replaceWith(takeText(take, card.querySelector('audio')));
+  card.querySelector('.status').replaceWith(takeStatus(take));
 }
 
 function takeText(take, audio) {
@@ -295,18 +301,35 @@ function feedback(take, playQuote) {
     h('footer', { class: 'row muted' }, r.model, h('button', { class: 'link', onclick: () => review(take.id) }, 'Review again')));
 }
 
+/** What a collapsed recording still needs to tell you. */
+function takeStatus(take) {
+  const flags = take.review?.redFlags.length;
+  const working = state.busy.get(take.id) === 'running' ? 'Transcribing…' : state.reviewing.get(take.id) === 'running' ? 'Checking…' : '';
+  return h('span', { class: `status${!working && flags ? ' danger' : ''}` },
+    working || (flags ? `${flags} red flag${flags > 1 ? 's' : ''}` : take.review ? 'No red flags' : ''));
+}
+
 function takeCard(take, showQuestion) {
-  const audio = h('audio', { controls: true, preload: 'metadata', src: `/api/takes/${take.id}/audio` });
+  const open = state.openTakes.has(take.id);
+  const audio = h('audio', { controls: true, preload: open ? 'metadata' : 'none', src: `/api/takes/${take.id}/audio` });
   audio.onplay = () => document.querySelectorAll('audio').forEach((a) => a !== audio && a.pause());
   const topic = topicOf(take.topic);
-  return h('article', { class: 'card take', 'data-take': take.id },
-    h('div', { class: 'row spread muted' },
-      `${when(take.createdAt)} · ${clock(take.seconds)}`,
-      h('button', { class: 'link danger', onclick: () => remove(take) }, 'Delete')),
-    showQuestion && topic
-      ? h('button', { class: 'link asked', onclick: () => choose(topic, take.question), disabled: locked() }, take.question)
-      : h('p', { class: 'muted', lang: 'en' }, take.question),
+  const ontoggle = (e) => {
+    if (e.target !== e.currentTarget) return;
+    state.openTakes[e.target.open ? 'add' : 'delete'](take.id);
+    if (e.target.open) audio.preload = 'metadata';
+    else audio.pause();
+  };
+  return h('details', { class: 'card take', 'data-take': take.id, open, ontoggle },
+    h('summary', {},
+      h('span', { class: 'asked' }, take.question),
+      h('span', { class: 'row muted' }, `${when(take.createdAt)} · ${clock(take.seconds)}`, takeStatus(take))),
     audio,
+    h('div', { class: 'row spread' },
+      showQuestion && topic
+        ? h('button', { class: 'link', onclick: () => choose(topic, take.question), disabled: locked() }, 'Practice this question')
+        : h('span'),
+      h('button', { class: 'link danger', onclick: () => remove(take) }, 'Delete')),
     takeText(take, audio));
 }
 
@@ -324,7 +347,7 @@ const unsavedEdit = () => state.editing !== null && state.editing.text.trim() !=
 function choose(topic, question) {
   if (locked() || !leaveEditor()) return;
   speechSynthesis.cancel();
-  Object.assign(state, { current: { topic, question }, show: { question: true, topic: true }, showStory: false, view: 'practice' });
+  Object.assign(state, { current: { topic, question }, show: { question: true, topic: true }, showStory: false, showTakes: false, openTakes: new Set(), view: 'practice' });
   render();
   scrollTo(0, 0);
 }
@@ -333,7 +356,7 @@ function next() {
   if (locked() || !leaveEditor()) return;
   const picked = draw(state.topics, state.recent);
   state.recent = [...state.recent, picked.topic.id].slice(-SKIP_RECENT);
-  Object.assign(state, { current: picked, show: { question: false, topic: false }, showStory: false, view: 'practice' });
+  Object.assign(state, { current: picked, show: { question: false, topic: false }, showStory: false, showTakes: false, openTakes: new Set(), view: 'practice' });
   render();
   scrollTo(0, 0);
 }
@@ -441,6 +464,15 @@ function reveal(what) {
   render();
 }
 
+function takesToggle(mine) {
+  return h('button', { class: 'link toggle', 'aria-expanded': String(state.showTakes), 'aria-controls': 'takes', onclick: (e) => {
+    state.showTakes = !state.showTakes;
+    e.currentTarget.setAttribute('aria-expanded', String(state.showTakes));
+    $('takes').hidden = !state.showTakes;
+    if (!state.showTakes) $('takes').querySelectorAll('audio').forEach((a) => a.pause());
+  } }, `Recordings of this question (${mine.length})`);
+}
+
 function practiceView() {
   const { topic, question } = state.current;
   const { phase, show } = state;
@@ -468,12 +500,12 @@ function practiceView() {
     // Stories and old answers would give the question away.
     show.question && storySection(topic),
     show.question && h('section', {},
-      h('div', { class: 'row spread' }, h('h2', {}, `Recordings of this question (${mine.length})`),
+      h('div', { class: 'row spread' }, mine.length ? takesToggle(mine) : h('h2', {}, 'Recordings of this question (0)'),
         h('label', { class: 'muted' }, h('input', { type: 'checkbox', checked: state.autoReview, onchange: (e) => {
           state.autoReview = e.target.checked;
           localStorage.setItem('autoReview', state.autoReview ? 'on' : 'off');
         } }), ' AI feedback after each recording')),
-      mine.length ? mine.map((t) => takeCard(t)) : h('p', { class: 'card empty' }, 'No recordings yet. Your answer and its transcript will appear here.')),
+      mine.length ? h('div', { id: 'takes', hidden: !state.showTakes }, mine.map((t) => takeCard(t))) : h('p', { class: 'card empty' }, 'No recordings yet. Your answer and its transcript will appear here.')),
   ];
 }
 

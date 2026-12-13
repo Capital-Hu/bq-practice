@@ -44,9 +44,9 @@ meter { width: 150px; height: 12px; }
 section { margin-top: 32px; }
 section > .row { margin-bottom: 12px; }
 
-.take { padding: 16px 20px; margin-bottom: 12px; }
+.take { padding: 12px 20px; margin-bottom: 12px; }
 .take audio { width: 100%; height: 38px; margin: 10px 0; display: block; }
-.take .asked { font-weight: 600; text-align: left; margin-top: 2px; }
+button.link.toggle { padding-left: 0; }
 button.danger { color: var(--rec); }
 .transcript { font: 16px/1.7 "Iowan Old Style", Charter, Georgia, serif; max-width: 68ch; }
 .transcript span { cursor: pointer; border-radius: 3px; }
@@ -85,3 +85,12 @@ textarea { width: 100%; margin: 12px 0; padding: 12px; font: 14px/1.6 ui-monospa
 
 .prompt h1.hidden-question button { font: inherit; color: var(--muted); text-decoration: underline dotted; text-underline-offset: 6px; }
 select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; max-width: 190px; }
+
+.take summary { color: var(--ink); margin: 0; }
+.take summary .asked { font-weight: 600; }
+.take summary .row { margin-top: 2px; padding-left: 16px; }
+.take[open] summary { margin-bottom: 4px; }
+.status.danger { color: var(--rec); font-weight: 600; }
+/* Same arrows as <summary> */
+.toggle::before { content: counter(x, disclosure-closed) " "; }
+.toggle[aria-expanded="true"]::before { content: counter(x, disclosure-open) " "; }
