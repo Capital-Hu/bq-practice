@@ -416,7 +416,8 @@ async function link(topic, keys) {
 
 /** One story often answers several topics, so let the user attach an existing one. */
 function linkPicker(topic) {
-  const others = Object.keys(state.stories).filter((k) => !storyKeys(topic, state.stories).includes(k));
+  const others = Object.keys(state.stories).filter((k) => !storyKeys(topic, state.stories).includes(k))
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })); // 1A, 1B, 2, ... 10
   return others.length > 0 && h('select', { 'aria-label': 'Use another story for this topic', onchange: (e) => link(topic, [...topic.stories, e.target.value]) },
     h('option', { value: '' }, 'Use another story…'),
     others.map((k) => h('option', { value: k }, state.stories[k].title)));
