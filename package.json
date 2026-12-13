@@ -1,0 +1,16 @@
+{
+  "name": "bq-practice",
+  "version": "1.0.0",
+  "description": "Practice behavioral interview questions out loud: hear a question, record your answer, read the transcript, get feedback.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "mkdir -p bin && swiftc -O -parse-as-library -o bin/transcribe native/transcribe.swift",
+    "start": "node server.js --open",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}

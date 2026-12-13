@@ -1,0 +1,5 @@
+# Your recordings and transcripts stay on this Mac
+data/
+bin/
+.env
+.DS_Store

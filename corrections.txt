@@ -1,0 +1,7 @@
+# Words the transcriber keeps getting wrong:  heard => meant
+# Whole words, any capitalisation. Click "Transcribe again" on an old take to apply changes to it.
+# Put names of companies and people in data/corrections.txt instead: that file is not in git.
+Rediz => Redis
+Reddis => Redis
+P 99 => P99
+cashed => cached

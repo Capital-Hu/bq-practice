@@ -1,0 +1,226 @@
+{
+  "about": "weight = rough % of interview loops where the topic comes up. basis 'reported': tier from a 2024-2026 candidate-reported ranking (70%+ -> 75, 50-70% -> 60, 30-50% -> 40). basis 'estimate': not in that ranking, guessed. Not official Amazon data. Edit freely and refresh the page.",
+  "topics": [
+    { "id": "incomplete-info", "title": "Bias for action", "lp": "Bias for Action", "weight": 75, "basis": "reported",
+      "questions": [
+        "Tell me about a time you had to make a decision with incomplete information.",
+        "Describe a time you took a calculated risk where speed was critical.",
+        "Tell me about a time you acted without waiting for all the answers.",
+        "Describe a time you had to act quickly and couldn't get all the data you wanted.",
+        "Give me an example of a decision you made fast that you could have reversed later."
+      ] },
+    { "id": "disagree", "title": "Disagreed / pushed back", "lp": "Have Backbone; Disagree and Commit", "weight": 75, "basis": "reported",
+      "questions": [
+        "Tell me about a time you disagreed with your manager or a senior teammate. What did you do?",
+        "Tell me about a time you pushed back on a request.",
+        "Describe a time you strongly disagreed with a decision that mattered to you.",
+        "Tell me about a time you disagreed with a decision but committed to it anyway.",
+        "Give me an example of a time you challenged the way your team wanted to do something."
+      ] },
+    { "id": "conflict", "title": "Conflict", "lp": "Earn Trust", "weight": 75, "basis": "reported",
+      "questions": [
+        "Tell me about a time you had a conflict with someone on your team. How did you resolve it?",
+        "Describe a time you worked with someone whose priorities were different from yours.",
+        "Tell me about a difficult working relationship and how you handled it.",
+        "Tell me about a time you and a teammate couldn't agree on a technical approach.",
+        "Describe a time you had to work with someone who was hard to work with."
+      ] },
+    { "id": "ownership", "title": "Beyond your role", "lp": "Ownership", "weight": 75, "basis": "reported",
+      "questions": [
+        "Tell me about a time you took on something outside your responsibilities.",
+        "Tell me about a time you saw a problem and fixed it without being asked.",
+        "Describe a project you owned from start to finish.",
+        "Give me an example of a time you went beyond what your job required.",
+        "Tell me about a time you took responsibility for something that wasn't going well."
+      ] },
+    { "id": "failure", "title": "Failure / mistake", "lp": "Ownership · Earn Trust", "weight": 75, "basis": "reported",
+      "questions": [
+        "Tell me about a time you failed. What did you learn?",
+        "Tell me about a mistake you made at work and how you handled it.",
+        "Describe a time something you shipped went wrong.",
+        "What is your biggest professional failure so far?",
+        "Tell me about a time you made a wrong assumption. What happened?"
+      ] },
+    { "id": "missed-deadline", "title": "Missed deadline", "lp": "Deliver Results", "weight": 60, "basis": "reported",
+      "questions": [
+        "Tell me about a time you missed a deadline.",
+        "Tell me about a project that didn't go as planned.",
+        "Describe a time you couldn't deliver what you had promised.",
+        "Tell me about a time a project took longer than you estimated.",
+        "Describe a time a dependency on another team put your delivery at risk."
+      ] },
+    { "id": "invent-simplify", "title": "Invent and simplify", "lp": "Invent and Simplify", "weight": 60, "basis": "reported",
+      "questions": [
+        "What is the most innovative thing you have built?",
+        "Tell me about a time you simplified a complex process or system.",
+        "Tell me about a time you found a simple solution to a complex problem.",
+        "Describe a time you came up with a new approach to an old problem.",
+        "Give me an example of something you removed or made simpler for your users or your team."
+      ] },
+    { "id": "influence", "title": "Influence without authority", "lp": "Earn Trust", "weight": 60, "basis": "reported",
+      "questions": [
+        "Tell me about a time you influenced people without having authority over them.",
+        "Describe a time you had to get buy-in from another team.",
+        "Tell me about a time you convinced others to change their approach.",
+        "Give me an example of a time you persuaded someone senior to you.",
+        "Describe a time you needed help from people who had no reason to prioritize your work."
+      ] },
+    { "id": "customer", "title": "Customer obsession", "lp": "Customer Obsession", "weight": 60, "basis": "reported",
+      "questions": [
+        "Tell me about a time you went above and beyond for a customer.",
+        "Tell me about a time you put the user's needs ahead of a short-term goal.",
+        "Describe a time you used customer needs to shape a technical decision.",
+        "Give me an example of a time you said no to a request because it was wrong for the user.",
+        "How have you used feedback from users to improve something you built?"
+      ] },
+    { "id": "dive-deep", "title": "Dive deep", "lp": "Dive Deep", "weight": 60, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you had to dig deep to find the root cause of a problem.",
+        "Describe the most difficult bug or production issue you have solved.",
+        "Tell me about a time the details mattered and others had missed them.",
+        "Walk me through a problem where the obvious explanation turned out to be wrong.",
+        "Give me an example of a time you had to go through several layers to understand an issue."
+      ] },
+    { "id": "data", "title": "Used data to decide", "lp": "Are Right, A Lot · Dive Deep", "weight": 40, "basis": "reported",
+      "questions": [
+        "Tell me about a time you used data to make a decision.",
+        "Describe a time the data told you something you didn't expect.",
+        "Tell me about a time the data and your instinct disagreed.",
+        "Give me an example of a metric you used to decide what to do next.",
+        "Describe a decision you made where you had to find the numbers yourself."
+      ] },
+    { "id": "learn", "title": "Learned something quickly", "lp": "Learn and Be Curious", "weight": 40, "basis": "reported",
+      "questions": [
+        "Tell me about a time you had to learn something new quickly.",
+        "Describe a time you worked outside your comfort zone.",
+        "Tell me about a skill you taught yourself to finish a project.",
+        "Give me an example of a time you had to become productive in a codebase or technology you had never used.",
+        "What is something you learned recently, and how did you apply it?"
+      ] },
+    { "id": "speed-quality", "title": "Speed vs quality", "lp": "Insist on the Highest Standards", "weight": 40, "basis": "reported",
+      "questions": [
+        "Tell me about a time you had to choose between speed and quality.",
+        "Describe a difficult trade-off you made on a project.",
+        "Tell me about a time you cut scope to ship on time.",
+        "Describe a time you refused to compromise on quality.",
+        "Give me an example of a shortcut you took, and what it cost you."
+      ] },
+    { "id": "tight-deadline", "title": "Tight deadline / pressure", "lp": "Deliver Results", "weight": 40, "basis": "reported",
+      "questions": [
+        "Tell me about a time you worked under a tight deadline.",
+        "Describe a high-pressure situation and how you handled it.",
+        "Tell me about a time your priorities or timeline changed suddenly.",
+        "Describe a time you had several things due at once. How did you prioritize?",
+        "Give me an example of a time you delivered something important despite an obstacle."
+      ] },
+    { "id": "peer-feedback", "title": "Gave difficult feedback", "lp": "Earn Trust", "weight": 40, "basis": "reported",
+      "questions": [
+        "Tell me about a time you had to give difficult feedback to a peer.",
+        "Describe a time you had to tell a teammate their work wasn't good enough.",
+        "Give me an example of a time you raised a problem with someone directly instead of going around them.",
+        "How did you handle a teammate who wasn't doing their share?"
+      ] },
+    { "id": "intro", "title": "Tell me about yourself", "lp": "Opening", "weight": 40, "basis": "estimate",
+      "questions": [
+        "Tell me about yourself.",
+        "Walk me through your background.",
+        "Can you start by introducing yourself?",
+        "Tell me a bit about your background and what you've been working on."
+      ] },
+    { "id": "proud", "title": "Most proud project", "lp": "Deliver Results · Ownership", "weight": 40, "basis": "estimate",
+      "questions": [
+        "Tell me about the project you are most proud of.",
+        "What is the most impactful thing you have worked on?",
+        "What is your most significant professional accomplishment?",
+        "Pick one project from your resume and walk me through it.",
+        "Tell me about the most challenging project you have worked on."
+      ] },
+    { "id": "critical-feedback", "title": "Received critical feedback", "lp": "Earn Trust · Learn and Be Curious", "weight": 40, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you received critical feedback. What did you do with it?",
+        "Describe a time someone told you that you needed to improve.",
+        "What is the toughest feedback you have ever received?",
+        "Give me an example of feedback you disagreed with at first.",
+        "What would your last manager say you need to work on?"
+      ] },
+    { "id": "help-peer", "title": "Helped a teammate", "lp": "Hire and Develop the Best", "weight": 40, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you helped a teammate succeed.",
+        "Tell me about a time you mentored someone.",
+        "Describe a time you helped someone new get up to speed.",
+        "Give me an example of a time you put your own work aside to help someone else.",
+        "Tell me about a time you shared knowledge that made your team better."
+      ] },
+    { "id": "ambiguity", "title": "Ambiguity", "lp": "Bias for Action · Learn and Be Curious", "weight": 40, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you worked on something with unclear requirements.",
+        "Describe a time you had to start a project in an area you knew nothing about.",
+        "Give me an example of a time nobody could tell you the right answer.",
+        "Tell me about a time the goal was clear but the way to get there wasn't.",
+        "Describe a project where the requirements changed while you were working on it."
+      ] },
+    { "id": "performance", "title": "Measurable improvement", "lp": "Deliver Results", "weight": 20, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you made something measurably better.",
+        "Describe a time you improved the performance of a system.",
+        "Give me an example of a result you delivered that you can measure.",
+        "Tell me about an optimization you made and how you knew it worked."
+      ] },
+    { "id": "standards", "title": "Raised the bar", "lp": "Insist on the Highest Standards", "weight": 20, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you raised the bar for your team.",
+        "Describe a time you weren't satisfied with the status quo.",
+        "Tell me about a time you improved a process that others had accepted as good enough.",
+        "Give me an example of a time you found a quality problem before your users did.",
+        "Describe a standard you set that other people started to follow."
+      ] },
+    { "id": "escalation", "title": "Raised bad news early", "lp": "Earn Trust", "weight": 20, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you had to escalate a problem or share bad news.",
+        "Describe a time you had to tell your manager something they didn't want to hear.",
+        "Give me an example of a risk you raised early.",
+        "Tell me about a time you asked for help because you were blocked."
+      ] },
+    { "id": "changed-mind", "title": "Changed your mind", "lp": "Are Right, A Lot", "weight": 20, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you changed your mind after learning something new.",
+        "Tell me about a time you were wrong.",
+        "Describe a time someone else's argument changed your decision.",
+        "Give me an example of a time you dropped your own idea.",
+        "Tell me about a time you looked for views different from your own before deciding."
+      ] },
+    { "id": "think-big", "title": "Think big", "lp": "Think Big", "weight": 20, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you proposed something bigger than what you were asked to do.",
+        "Describe a time you designed something for the long term instead of just the current need.",
+        "Give me an example of an idea of yours that could help many more people than you planned for.",
+        "If you had more time on your last project, what would you have built?"
+      ] },
+    { "id": "why-amazon", "title": "Why Amazon?", "lp": "Motivation", "weight": 20, "basis": "estimate",
+      "questions": [
+        "Why do you want to work at Amazon?",
+        "Why Amazon, and why now?",
+        "What do you know about Amazon's Leadership Principles? Which one fits you best?",
+        "Why are you interested in this role?"
+      ] },
+    { "id": "frugality", "title": "Did more with less", "lp": "Frugality", "weight": 8, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you accomplished more with fewer resources.",
+        "Describe a time you saved your team money, time or infrastructure.",
+        "Give me an example of a time you reused something instead of building it from scratch.",
+        "Tell me about a time you had to deliver without the people or tools you wanted."
+      ] },
+    { "id": "best-employer", "title": "Better place to work", "lp": "Strive to be Earth's Best Employer", "weight": 2, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you made your team a better place to work.",
+        "Describe a time you noticed a teammate was struggling. What did you do?",
+        "Give me an example of how you made someone feel included on your team."
+      ] },
+    { "id": "broad-responsibility", "title": "Wider impact of your work", "lp": "Success and Scale Bring Broad Responsibility", "weight": 2, "basis": "estimate",
+      "questions": [
+        "Tell me about a time you considered the wider impact of something you built.",
+        "Describe a time you protected users' privacy or safety when it was easier not to.",
+        "Give me an example of a time you thought about the side effects of a decision."
+      ] }
+  ]
+}
