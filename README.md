@@ -47,7 +47,7 @@ Click **Write one** under any question, or start from the example:
 mkdir -p data && cp stories.example.md data/stories.md
 ```
 
-Each `## ` heading starts a story. Use **Use another story…** to attach one story to several topics.
+Each `## ` heading starts a story. Use **Use another story…** to attach one story to several topics. Deleting a story removes it from the file; the version before every edit or deletion is in `data/story-backups/`.
 
 ## Shortcuts
 

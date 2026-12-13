@@ -40,3 +40,13 @@ export function writeStory(text, { key, title, markdown }) {
   parts[i] = `## ${old.title}\n\n${old.notes ? `${old.notes}\n\n` : ''}${body}${old.tail}`;
   return parts.join('');
 }
+
+/** Cut a story out, along with the separator that followed it (or led to it, if it was last). */
+export function removeStory(text, key) {
+  const parts = sections(text);
+  const i = parts.findIndex((s) => s.startsWith('## ') && parseSection(s).key === key);
+  if (i < 0) return text;
+  const wasLast = i === parts.length - 1;
+  parts.splice(i, 1);
+  return wasLast ? `${parts.join('').replace(/\s*(\n---\s*)?$/, '')}\n` : parts.join('');
+}

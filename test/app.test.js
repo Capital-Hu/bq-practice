@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { chances, draw } from '../public/draw.js';
-import { englishOnly, parseStories, storyKeys, writeStory } from '../public/stories.js';
+import { englishOnly, parseStories, removeStory, storyKeys, writeStory } from '../public/stories.js';
 import { buildMessages, parseReview, requestReview } from '../review.js';
 import { correct, createApp, parseRange } from '../server.js';
 
@@ -146,4 +146,17 @@ test('stories are linked to topics outside the question bank', async () => {
   assert.deepEqual(updated.find((t) => t.id === 'failure').stories, ['3A', '4']);
   assert.equal((await put({ topic: 'nope', stories: [] })).status, 400);
   assert.ok(topics.every((t) => !('stories' in t)));
+});
+
+test('deleting a story leaves the others alone', async () => {
+  assert.equal(removeStory(STORIES, '3A'), '# T\n\n## 4. Late launch\n\nG\n');
+  assert.equal(removeStory(STORIES, '4'), STORIES.slice(0, STORIES.indexOf('\n\n---')) + '\n');
+  assert.equal(removeStory(writeStory(STORIES, { key: 'New', title: 'New', markdown: 'x' }), 'New'), STORIES);
+  assert.equal(removeStory(STORIES, 'nope'), STORIES);
+
+  const del = (body) => fetch(`${base}/api/stories`, { method: 'DELETE', body: JSON.stringify(body) });
+  assert.equal((await del({ key: '3A', original: 'old text' })).status, 409);
+  assert.deepEqual(Object.keys(await (await del({ key: '3A', original: '**S.** x' })).json()), ['4']);
+  const backups = await readdir(path.join(dataDir, 'story-backups'));
+  assert.match(await readFile(path.join(dataDir, 'story-backups', backups.sort().at(-1)), 'utf8'), /Cache bug/);
 });

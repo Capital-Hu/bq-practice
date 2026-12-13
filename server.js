@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { englishOnly, parseStories, storyKeys, writeStory } from './public/stories.js';
+import { englishOnly, parseStories, removeStory, storyKeys, writeStory } from './public/stories.js';
 import { requestReview } from './review.js';
 
 const run = promisify(execFile);
@@ -139,10 +139,8 @@ export function createApp({
 
   const storyText = () => readFile(storiesFile, 'utf8').catch((e) => { if (e.code === 'ENOENT') return ''; throw e; });
 
-  /** Save an edited or new story into the story file, after backing the file up. */
-  async function putStory(req) {
-    const { key, title, original, markdown } = await readJson(req);
-    if (![key, title, markdown].every((x) => typeof x === 'string' && x.trim()) || /\n/.test(title)) throw new HttpError(400, 'The story is empty');
+  /** Change one story in the story file, after backing the file up. */
+  async function changeStory(key, original, change) {
     const text = await storyText();
     // `original` is what the page showed (null for a new story). Never overwrite a newer edit made elsewhere.
     if ((parseStories(text)[key]?.markdown ?? null) !== original) throw new HttpError(409, 'This story changed in the file since you opened it. Copy your text, then reload the page.');
@@ -150,10 +148,21 @@ export function createApp({
       await mkdir(inData('story-backups'), { recursive: true });
       await copyFile(storiesFile, inData(`story-backups/${new Date().toISOString().replace(/:/g, '-')}.md`));
     }
-    const updated = writeStory(text || '# BQ stories\n', { key, title, markdown });
+    const updated = change(text || '# BQ stories\n');
     await mkdir(path.dirname(storiesFile), { recursive: true });
     await writeFile(storiesFile, updated);
     return parseStories(updated);
+  }
+  async function putStory(req) {
+    const { key, title, original, markdown } = await readJson(req);
+    if (![key, title, markdown].every((x) => typeof x === 'string' && x.trim()) || /\n/.test(title)) throw new HttpError(400, 'The story is empty');
+    return changeStory(key, original, (text) => writeStory(text, { key, title, markdown }));
+  }
+  /** Links to the story are kept: they are ignored while it is gone and work again if it is restored. */
+  async function deleteStory(req) {
+    const { key, original } = await readJson(req);
+    if (typeof original !== 'string') throw new HttpError(400, 'Bad request');
+    return changeStory(key, original, (text) => removeStory(text, key));
   }
 
   /** Set which stories belong to a topic. */
@@ -198,6 +207,7 @@ export function createApp({
       case 'GET topics': return loadTopics();
       case 'GET stories': return parseStories(await storyText());
       case 'PUT stories': return putStory(req);
+      case 'DELETE stories': return deleteStory(req);
       case 'PUT links': return putLinks(req);
       case 'GET takes': return list();
       case 'POST takes': return create(req, url);

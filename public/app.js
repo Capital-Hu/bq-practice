@@ -357,7 +357,8 @@ function story(key, topic) {
       h('span', { class: 'row' },
         topic.stories.includes(key) && h('button', { class: 'link', title: 'Stop using this story for this topic. The story itself is kept.',
           onclick: () => link(topic, topic.stories.filter((k) => k !== key)) }, 'Unlink'),
-        h('button', { class: 'link', onclick: () => edit({ key, title: s.title, original: s.markdown, text: s.markdown }) }, 'Edit'))),
+        h('button', { class: 'link', onclick: () => edit({ key, title: s.title, original: s.markdown, text: s.markdown }) }, 'Edit'),
+        h('button', { class: 'link danger', onclick: () => deleteStory(key) }, 'Delete'))),
     englishOnly(s.markdown).split(/\n\s*\n/).filter((p) => p.replace(/[>\s]/g, '')).map((p) => h('p', {},
       p.split('\n').flatMap((line, i) => [i > 0 && h('br'), ...inline(line.replace(/^>\s?/, ''))]))));
 }
@@ -392,6 +393,17 @@ async function saveStory() {
     if (state.phase === 'idle') render();
     toast('Story saved');
   } catch (e) { toast(`Could not save: ${e.message}`); }
+}
+
+async function deleteStory(key) {
+  const { title, markdown } = state.stories[key];
+  const used = state.topics.filter((t) => storyKeys(t, state.stories).includes(key)).length;
+  if (!confirm(`Delete “${title}” from your story file? It is used for ${used} topic${used === 1 ? '' : 's'}. A copy of the file is kept in data/story-backups.`)) return;
+  try {
+    state.stories = await api('stories', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, original: markdown }) });
+    if (state.phase === 'idle') render();
+    toast('Story deleted');
+  } catch (e) { toast(`Could not delete: ${e.message}`); }
 }
 
 async function link(topic, keys) {
