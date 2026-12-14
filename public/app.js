@@ -3,21 +3,24 @@ import { englishOnly, storyKeys } from './stories.js';
 import { toWav } from './wav.js';
 
 const TARGET_SECONDS = 90; // the clock turns red after this
+const FOLLOW_UP_SECONDS = 60; // same, for follow-up questions
 const SKIP_RECENT = 5;     // a drawn topic can't come back for this many draws
 const MIN_WORDS = 15;      // shorter recordings are not sent for feedback automatically
+const MIN_FOLLOW_UP_WORDS = 5;
 const $ = (id) => document.getElementById(id);
 
 const state = {
   topics: [], stories: {}, takes: [],
   view: 'practice',
-  current: null,        // { topic, question }
+  current: null,        // { topic, question, parent }; parent is a take id when this is a follow-up question
+  thread: null,         // id of the main answer whose follow-ups come next
   show: { question: false, topic: false }, // hidden until asked for, as in a real interview
   recent: [],           // topic ids already drawn, newest last
   showStory: false,
   showTakes: false,     // the list of recordings under a question
   openTakes: new Set(), // take ids that are expanded
   phase: 'idle',        // idle | starting | recording | saving
-  unsaved: null,        // { blob, seconds, topic, question } when an upload failed
+  unsaved: null,        // { blob, seconds, topic, question, parent } when an upload failed
   busy: new Map(),      // take id -> 'running' | error message, for transcripts
   reviewing: new Map(), // same, for AI feedback
   editing: null,        // { key, title, original, text } while a story is being edited
@@ -33,7 +36,7 @@ function h(tag, props = {}, ...children) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else el.setAttribute(k, v === true ? '' : v);
   }
-  el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
   return el;
 }
 
@@ -55,7 +58,13 @@ function toast(message) {
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const topicOf = (id) => state.topics.find((t) => t.id === id);
-const takesOf = (id) => state.takes.filter((t) => t.topic === id);
+const takesOf = (id) => state.takes.filter((t) => t.topic === id && !t.parent);
+const followUpsOf = (id) => state.takes.filter((t) => t.parent === id).reverse(); // oldest first
+/** Follow-up questions the AI asked about an answer that have no recording yet. */
+function pendingFollowUps(id) {
+  const answered = new Set(followUpsOf(id).map((t) => t.question));
+  return (state.takes.find((t) => t.id === id)?.review?.followUps ?? []).filter((q) => !answered.has(q));
+}
 const wordsIn = (take) => (take.segments ?? []).map((s) => s.text).join(' ').split(/\s+/).filter(Boolean).length;
 const locked = () => state.phase !== 'idle' || state.unsaved !== null;
 
@@ -126,7 +135,7 @@ function tick() {
   if (!el || !recorder) return;
   const seconds = (performance.now() - recorder.started) / 1000;
   el.textContent = clock(seconds);
-  el.classList.toggle('over', seconds > TARGET_SECONDS);
+  el.classList.toggle('over', seconds > (recorder.parent ? FOLLOW_UP_SECONDS : TARGET_SECONDS));
   const samples = new Float32Array(recorder.analyser.fftSize);
   recorder.analyser.getFloatTimeDomainData(samples);
   $('level').value = Math.min(1, Math.sqrt(samples.reduce((s, x) => s + x * x, 0) / samples.length) * 5);
@@ -141,14 +150,14 @@ function stopRecording() {
 }
 
 async function finishRecording(chunks) {
-  const { context, stream, media, topic, question } = recorder;
+  const { context, stream, media, topic, question, parent } = recorder;
   clearInterval(recorder.timer);
   state.phase = 'saving';
   stream.getTracks().forEach((t) => t.stop());
   try {
     // macOS can't read the browser's WebM, so hand the server plain WAV.
     const audio = await context.decodeAudioData(await new Blob(chunks, { type: media.mimeType }).arrayBuffer());
-    state.unsaved = { blob: toWav(audio), seconds: audio.duration, topic, question };
+    state.unsaved = { blob: toWav(audio), seconds: audio.duration, topic, question, parent };
   } catch (e) {
     toast(`Could not process the recording: ${e.message}`);
   }
@@ -164,12 +173,14 @@ async function upload() {
   if (unsaved) {
     try {
       const q = new URLSearchParams({ topic: unsaved.topic.id, question: unsaved.question, seconds: unsaved.seconds.toFixed(1) });
+      if (unsaved.parent) q.set('parent', unsaved.parent);
       const take = await api(`takes?${q}`, { method: 'POST', body: unsaved.blob });
       state.takes.unshift(take);
       state.unsaved = null;
       state.show = { question: true, topic: true }; // answered, so nothing left to spoil
       state.showTakes = true; // open the new take so its transcript and feedback are in view
       state.openTakes = new Set([take.id]);
+      state.thread = take.parent ?? take.id;
       transcribe(take.id, true);
     } catch (e) {
       toast(`Could not save: ${e.message}. Your recording is still here, so you can try again.`);
@@ -189,7 +200,7 @@ async function transcribe(id, isNew = false) {
     state.takes = state.takes.map((t) => (t.id === id ? take : t));
     state.busy.delete(id);
     state.reviewing.delete(id);
-    if (isNew && state.autoReview && wordsIn(take) >= MIN_WORDS) review(id);
+    if (isNew && state.autoReview && wordsIn(take) >= (take.parent ? MIN_FOLLOW_UP_WORDS : MIN_WORDS)) review(id);
   } catch (e) {
     state.busy.set(id, e.message);
   }
@@ -212,10 +223,14 @@ async function review(id) {
 }
 
 async function remove(take) {
-  if (!confirm('Delete this recording? The files move to data/trash, so you can still get them back.')) return;
+  if (locked()) return toast('Finish the current recording first.');
+  const n = followUpsOf(take.id).length;
+  if (!confirm(`Delete this recording${n ? ` and its ${n} follow-up answer${n > 1 ? 's' : ''}` : ''}? The files move to data/trash, so you can still get them back.`)) return;
   try {
     await api(`takes/${take.id}`, { method: 'DELETE' });
-    state.takes = state.takes.filter((t) => t.id !== take.id);
+    state.takes = state.takes.filter((t) => t.id !== take.id && t.parent !== take.id);
+    if (state.thread === take.id) state.thread = null;
+    if (state.current?.parent === take.id) state.current = { topic: state.current.topic, question: take.question };
     document.querySelector(`[data-take="${take.id}"]`)?.remove();
     if (state.phase === 'idle') render();
   } catch (e) { toast(`Could not delete: ${e.message}`); }
@@ -224,10 +239,16 @@ async function remove(take) {
 /** Swap only the text part, so a playing recording isn't interrupted. */
 function refreshTake(id) {
   const take = state.takes.find((t) => t.id === id);
+  if (!take) return;
+  $('follow')?.replaceWith(followUpControl());
+  const parent = take.parent && state.takes.find((t) => t.id === take.parent);
+  if (parent) document.querySelector(`[data-take="${parent.id}"] .status`)?.replaceWith(takeStatus(parent));
   const card = document.querySelector(`[data-take="${id}"]`);
-  if (!take || !card) return;
+  if (!card) return;
+  // A main answer's card also holds its follow-up cards, but its own parts come first.
   card.querySelector('.text').replaceWith(takeText(take, card.querySelector('audio')));
   card.querySelector('.status').replaceWith(takeStatus(take));
+  if (!take.parent) card.querySelector('.pending').replaceWith(pendingList(take));
 }
 
 function takeText(take, audio) {
@@ -287,7 +308,7 @@ function feedback(take, playQuote) {
   if (status === 'running') return h('p', { class: 'feedback muted' }, 'Checking your answer…');
   if (status) return h('div', { class: 'feedback' }, h('p', { class: 'muted' }, status), ask('Try again'));
   const r = take.review;
-  if (!r) return h('div', { class: 'feedback' }, ask('Get AI feedback'));
+  if (!r) return h('div', { class: 'feedback' }, ask(take.parent ? 'Get AI feedback' : 'Get AI feedback and follow-up questions'));
   const list = (title, items) => items.length > 0 && [h('h3', {}, title), h('ul', { class: 'points' }, items.map((x) => h('li', {}, x)))];
   return h('div', { class: 'feedback' },
     h('h3', {}, 'AI feedback'),
@@ -303,10 +324,74 @@ function feedback(take, playQuote) {
 
 /** What a collapsed recording still needs to tell you. */
 function takeStatus(take) {
-  const flags = take.review?.redFlags.length;
+  const followUps = followUpsOf(take.id);
+  const flags = [take, ...followUps].reduce((n, t) => n + (t.review?.redFlags.length ?? 0), 0);
   const working = state.busy.get(take.id) === 'running' ? 'Transcribing…' : state.reviewing.get(take.id) === 'running' ? 'Checking…' : '';
   return h('span', { class: `status${!working && flags ? ' danger' : ''}` },
-    working || (flags ? `${flags} red flag${flags > 1 ? 's' : ''}` : take.review ? 'No red flags' : ''));
+    working || (flags ? `${flags} red flag${flags > 1 ? 's' : ''}` : take.review ? 'No red flags' : ''),
+    followUps.length > 0 && h('span', { class: 'count' }, ` · ${followUps.length} follow-up${followUps.length > 1 ? 's' : ''} answered`));
+}
+
+// ---- Follow-up questions ----
+
+/** Ask a follow-up the way an interviewer would: aloud, with its text hidden. `visible` is for one already read. */
+function followUp(parentId, question, visible = false) {
+  const parent = state.takes.find((t) => t.id === parentId);
+  const topic = parent && topicOf(parent.topic);
+  if (!topic || locked() || !leaveEditor()) return;
+  Object.assign(state, { current: { topic, question, parent: parentId }, thread: parentId, show: { question: visible, topic: true },
+    showStory: false, showTakes: true, openTakes: new Set(), view: 'practice' });
+  render();
+  scrollTo(0, 0);
+  speak();
+}
+
+/** The unanswered follow-up after the current one, or undefined. */
+function upcoming() {
+  const waiting = state.thread ? pendingFollowUps(state.thread) : [];
+  const q = waiting[(waiting.indexOf(state.current.question) + 1) % waiting.length];
+  return q === state.current.question ? undefined : q;
+}
+function nextFollowUp() {
+  const q = !locked() && upcoming();
+  if (q) followUp(state.thread, q);
+}
+
+function followUpControl() {
+  const preparing = state.thread && (state.reviewing.get(state.thread) === 'running'
+    || (state.busy.get(state.thread) === 'running' && state.autoReview));
+  return h('span', { id: 'follow' }, upcoming()
+    ? h('button', { class: 'primary', onclick: nextFollowUp, disabled: locked() }, state.current.parent ? 'Next follow-up' : 'Follow-up question', h('kbd', {}, 'F'))
+    : preparing && h('span', { class: 'muted' }, 'Preparing follow-up questions…'));
+}
+
+/** Back from a follow-up to the main question, with the whole exchange open. */
+function backToMain() {
+  if (locked() || !leaveEditor()) return;
+  speechSynthesis.cancel();
+  const { topic, parent } = state.current;
+  const { question } = state.takes.find((t) => t.id === parent);
+  Object.assign(state, { current: { topic, question }, show: { question: true, topic: true }, showTakes: true, openTakes: new Set([parent]) });
+  render();
+}
+
+function pendingList(take) {
+  const waiting = pendingFollowUps(take.id);
+  return h('div', { class: 'pending' },
+    waiting.length > 0 && h('h3', {}, 'Follow-up questions to answer'),
+    waiting.map((q, i) => h('div', { class: 'row' },
+      h('button', { onclick: () => followUp(take.id, q), disabled: locked() }, `Hear and answer ${i + 1}`),
+      h('button', { class: 'link', onclick: (e) => e.currentTarget.replaceWith(h('span', {}, q)) }, 'Show text'))),
+    // Feedback from before follow-ups existed
+    take.review && !take.review.followUps && !state.reviewing.has(take.id)
+      && h('button', { onclick: () => review(take.id) }, 'Get follow-up questions'));
+}
+
+function followUpSection(take) {
+  const answered = followUpsOf(take.id);
+  return h('div', { class: 'follow-ups' },
+    answered.length > 0 && [h('h3', {}, 'Follow-up answers'), answered.map((t) => takeCard(t, true))],
+    pendingList(take));
 }
 
 function takeCard(take, showQuestion) {
@@ -318,7 +403,7 @@ function takeCard(take, showQuestion) {
     if (e.target !== e.currentTarget) return;
     state.openTakes[e.target.open ? 'add' : 'delete'](take.id);
     if (e.target.open) audio.preload = 'metadata';
-    else audio.pause();
+    else e.target.querySelectorAll('audio').forEach((a) => a.pause());
   };
   return h('details', { class: 'card take', 'data-take': take.id, open, ontoggle },
     h('summary', {},
@@ -327,10 +412,12 @@ function takeCard(take, showQuestion) {
     audio,
     h('div', { class: 'row spread' },
       showQuestion && topic
-        ? h('button', { class: 'link', onclick: () => choose(topic, take.question), disabled: locked() }, 'Practice this question')
+        ? h('button', { class: 'link', onclick: () => (take.parent ? followUp(take.parent, take.question, true) : choose(topic, take.question)), disabled: locked() },
+          take.parent ? 'Answer again' : 'Practice this question')
         : h('span'),
       h('button', { class: 'link danger', onclick: () => remove(take) }, 'Delete')),
-    takeText(take, audio));
+    takeText(take, audio),
+    !take.parent && followUpSection(take));
 }
 
 // ---- Views ----
@@ -347,7 +434,7 @@ const unsavedEdit = () => state.editing !== null && state.editing.text.trim() !=
 function choose(topic, question) {
   if (locked() || !leaveEditor()) return;
   speechSynthesis.cancel();
-  Object.assign(state, { current: { topic, question }, show: { question: true, topic: true }, showStory: false, showTakes: false, openTakes: new Set(), view: 'practice' });
+  Object.assign(state, { current: { topic, question }, thread: null, show: { question: true, topic: true }, showStory: false, showTakes: false, openTakes: new Set(), view: 'practice' });
   render();
   scrollTo(0, 0);
 }
@@ -356,7 +443,7 @@ function next() {
   if (locked() || !leaveEditor()) return;
   const picked = draw(state.topics, state.recent);
   state.recent = [...state.recent, picked.topic.id].slice(-SKIP_RECENT);
-  Object.assign(state, { current: picked, show: { question: false, topic: false }, showStory: false, showTakes: false, openTakes: new Set(), view: 'practice' });
+  Object.assign(state, { current: picked, thread: null, show: { question: false, topic: false }, showStory: false, showTakes: false, openTakes: new Set(), view: 'practice' });
   render();
   scrollTo(0, 0);
 }
@@ -474,9 +561,9 @@ function takesToggle(mine) {
 }
 
 function practiceView() {
-  const { topic, question } = state.current;
+  const { topic, question, parent } = state.current;
   const { phase, show } = state;
-  const mine = takesOf(topic.id);
+  const mine = parent ? followUpsOf(parent).filter((t) => t.question === question).reverse() : takesOf(topic.id);
 
   const controls = phase === 'recording'
     ? [h('button', { class: 'record', id: 'record', onclick: stopRecording }, 'Stop', h('kbd', {}, 'R')),
@@ -488,6 +575,7 @@ function practiceView() {
       : [h('button', { class: 'record', id: 'record', onclick: startRecording, disabled: phase !== 'idle' },
           { idle: 'Record', starting: 'Opening microphone…', saving: 'Saving…' }[phase], phase === 'idle' && h('kbd', {}, 'R')),
          h('button', { onclick: speak, disabled: locked() }, 'Play question', h('kbd', {}, 'P')),
+         followUpControl(),
          h('button', { onclick: ask, disabled: locked() }, 'Next question', h('kbd', {}, 'N'))];
 
   return [
@@ -495,17 +583,19 @@ function practiceView() {
       h('div', { class: 'row spread' },
         show.topic ? h('p', { class: 'muted' }, `${topic.title} · ${topic.lp}`) : h('button', { class: 'link', onclick: () => reveal('topic') }, 'Show topic'),
         voicePicker()),
+      parent && h('p', { class: 'row' }, h('strong', {}, 'Follow-up question'),
+        h('button', { class: 'link', onclick: backToMain, disabled: locked() }, 'Back to main question')),
       show.question ? h('h1', {}, question) : h('h1', { class: 'hidden-question' }, h('button', { class: 'link', onclick: () => reveal('question') }, 'Show question')),
       h('div', { class: 'row' }, controls)),
     // Stories and old answers would give the question away.
     show.question && storySection(topic),
     show.question && h('section', {},
-      h('div', { class: 'row spread' }, mine.length ? takesToggle(mine) : h('h2', {}, 'Recordings of this question (0)'),
+      h('div', { class: 'row spread' }, parent ? h('h2', {}, `Your answers to this follow-up (${mine.length})`) : mine.length ? takesToggle(mine) : h('h2', {}, 'Recordings of this question (0)'),
         h('label', { class: 'muted' }, h('input', { type: 'checkbox', checked: state.autoReview, onchange: (e) => {
           state.autoReview = e.target.checked;
           localStorage.setItem('autoReview', state.autoReview ? 'on' : 'off');
         } }), ' AI feedback after each recording')),
-      mine.length ? h('div', { id: 'takes', hidden: !state.showTakes }, mine.map((t) => takeCard(t))) : h('p', { class: 'card empty' }, 'No recordings yet. Your answer and its transcript will appear here.')),
+      mine.length ? h('div', { id: 'takes', hidden: !parent && !state.showTakes }, mine.map((t) => takeCard(t))) : h('p', { class: 'card empty' }, 'No recordings yet. Your answer and its transcript will appear here.')),
   ];
 }
 
@@ -525,7 +615,8 @@ function bankView() {
 }
 
 function takesView() {
-  return state.takes.length ? state.takes.map((t) => takeCard(t, true)) : [h('p', { class: 'card empty' }, 'No recordings yet.')];
+  const main = state.takes.filter((t) => !t.parent);
+  return main.length ? main.map((t) => takeCard(t, true)) : [h('p', { class: 'card empty' }, 'No recordings yet.')];
 }
 
 function render() {
@@ -552,6 +643,7 @@ addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'r') state.phase === 'recording' ? stopRecording() : startRecording();
   if (e.key.toLowerCase() === 'n') ask();
   if (e.key.toLowerCase() === 'p') speak();
+  if (e.key.toLowerCase() === 'f') nextFollowUp();
 });
 addEventListener('beforeunload', (e) => { if (locked() || unsavedEdit()) e.preventDefault(); });
 

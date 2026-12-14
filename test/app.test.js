@@ -5,7 +5,7 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { chances, draw } from '../public/draw.js';
 import { englishOnly, parseStories, removeStory, storyKeys, writeStory } from '../public/stories.js';
-import { buildMessages, parseReview, requestReview } from '../review.js';
+import { buildMessages, parseFollowUps, parseReview, requestReview } from '../review.js';
 import { correct, createApp, parseRange } from '../server.js';
 
 const { topics } = JSON.parse(await readFile(new URL('../questions.json', import.meta.url)));
@@ -99,6 +99,29 @@ test('record, transcribe, play, delete', async () => {
   assert.equal((await readdir(path.join(dataDir, 'trash'))).length, 2);
 });
 
+test('follow-up answers belong to a main answer', async () => {
+  const call = async (p, method = 'POST') => (await fetch(`${base}/api/takes/${p}`, { method })).json();
+  const main = await (await post('topic=failure&question=Main%3F', wav())).json();
+  await call(`${main.id}/transcribe`);
+  const answer = async (question) => {
+    const take = await (await post(new URLSearchParams({ parent: main.id, question }), wav())).json();
+    await call(`${take.id}/transcribe`);
+    return call(`${take.id}/review`);
+  };
+  const first = await answer('How?');
+  assert.deepEqual([first.parent, first.topic], [main.id, 'failure']);
+  assert.deepEqual(asked.thread, [{ question: 'Main?', transcript: 'Hello.' }]);
+  await answer('And then?');
+  assert.deepEqual(asked.thread.map((t) => t.question), ['Main?', 'How?']);
+  await call(`${main.id}/review`);
+  assert.equal(asked.thread, undefined);
+
+  assert.equal((await post(`parent=${first.id}&question=x`, wav())).status, 400);
+  assert.equal((await post(`parent=${main.id}`, wav())).status, 400);
+  await call(main.id, 'DELETE'); // takes its follow-ups along
+  assert.deepEqual(await (await fetch(`${base}/api/takes`)).json(), []);
+});
+
 test('rejects bad input', async () => {
   assert.equal((await post('topic=nope', wav())).status, 400);
   assert.equal((await post('topic=failure', Buffer.from('x'))).status, 400);
@@ -133,9 +156,22 @@ test('review request and reply', async () => {
   const good = JSON.stringify({ verdict: 'Weak.', red_flags: [{ quote: 'one', problem: 'p', fix: 'f' }, {}], improvements: 'oops' });
   assert.deepEqual(parseReview('```json\n' + good + '\n```').redFlags, [{ quote: 'one', problem: 'p', fix: 'f' }]);
 
-  const replies = ['   ', good];
-  const ok = async () => Response.json({ choices: [{ message: { content: replies.shift() } }] });
-  assert.equal((await requestReview(input, { key: 'k', fetch: ok })).verdict, 'Weak.');
+  assert.deepEqual(parseFollowUps('{"follow_ups":["A?"," A? ",3,"B?"]}'), ['A?', 'B?']);
+  const [system, user] = buildMessages({ ...input, thread: [{ question: 'Main?', transcript: 'I did it.' }] });
+  assert.match(system.content, /Review only the answer to the follow-up/);
+  assert.match(user.content, /Interviewer: Main\?\nCandidate: I did it\.[^]*FOLLOW-UP QUESTION: Q\?/);
+
+  const sent = [], replies = ['   ', good];
+  const ok = async (url, { body }) => {
+    const { messages } = JSON.parse(body);
+    const asking = /You are an Amazon interviewer/.test(messages[0].content);
+    if (asking) sent.push(messages[1].content);
+    return Response.json({ choices: [{ message: { content: asking ? '{"follow_ups":["A?"]}' : replies.shift() } }] });
+  };
+  const result = await requestReview({ ...input, stories: [{ title: 'Secret', markdown: 'Secret' }] }, { key: 'k', fetch: ok });
+  assert.deepEqual([result.verdict, result.followUps], ['Weak.', ['A?']]);
+  assert.equal(sent.length, 1);
+  assert.doesNotMatch(sent[0], /Secret/); // an interviewer hasn't read the stories
   await assert.rejects(requestReview(input, { key: 'k', fetch: async () => new Response('', { status: 402 }) }), /out of credit/);
 });
 

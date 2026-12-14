@@ -13,6 +13,7 @@ It runs on your Mac. The question bank follows Amazon's Leadership Principles, a
 - **Record and replay.** Every take is kept, so you can compare today's answer with last week's.
 - **Offline transcription.** It uses the speech model built into macOS. Click a sentence to hear it.
 - **Feedback with red flags (optional).** DeepSeek compares your answer with your prepared story and points out contradictions, blame, missing results and more, with a fix for each.
+- **Follow-up questions, as a real interviewer would ask.** The AI asks three questions about what you just said. You hear each one, record your answer, and get short feedback. Follow-up answers are kept under the main answer.
 - **Your prepared stories next to each question.** Write them in the app or in a Markdown file.
 
 ![Feedback on an answer, with red flags at the top](docs/feedback.jpg)
@@ -56,12 +57,13 @@ Each `## ` heading starts a story. Use **Use another story…** to attach one st
 | **N** | Next question |
 | **P** | Play the question again |
 | **R** | Start or stop recording |
+| **F** | Next follow-up question, once the feedback is ready |
 
 ## Privacy
 
 Recording and transcription happen on your Mac, and audio never leaves it. The server only accepts connections from your own computer.
 
-AI feedback sends text to DeepSeek: the question, your transcript, its length, your prepared stories for that topic, and `BQ_PROFILE` if you set it. This happens after each recording of 15 words or more. Untick **AI feedback after each recording** to send only when you click the button. Without an API key, nothing is sent.
+AI feedback sends text to DeepSeek: the question, your transcript, its length, your prepared stories for that topic, and `BQ_PROFILE` if you set it. For a follow-up answer it also sends the main answer and the follow-ups before it. This happens after each recording of 15 words or more (5 for a follow-up). Untick **AI feedback after each recording** to send only when you click the button. Without an API key, nothing is sent.
 
 Your personal files are in places git ignores:
 

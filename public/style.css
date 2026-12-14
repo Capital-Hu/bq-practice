@@ -94,3 +94,10 @@ select { font: inherit; color: var(--ink); background: var(--bg); border: 1px so
 /* Same arrows as <summary> */
 .toggle::before { content: counter(x, disclosure-closed) " "; }
 .toggle[aria-expanded="true"]::before { content: counter(x, disclosure-open) " "; }
+
+#follow:empty { display: none; }
+.follow-ups h3 { margin-top: 20px; }
+.follow-ups .take { background: var(--bg); padding: 10px 16px; margin-bottom: 8px; }
+.pending .row { margin-bottom: 8px; }
+.pending .row button.link { text-align: left; }
+.status .count { color: var(--muted); font-weight: 400; }

@@ -115,9 +115,14 @@ export function createApp({
   }
 
   async function create(req, url) {
-    const topic = (await loadTopics()).find((t) => t.id === url.searchParams.get('topic'));
+    // An answer to a follow-up question belongs to the recording that prompted it.
+    const parentId = url.searchParams.get('parent');
+    const parent = parentId ? await load(parentId) : null;
+    if (parent?.parent) throw new HttpError(400, 'A follow-up must belong to a main answer');
+    const topic = (await loadTopics()).find((t) => t.id === (parent?.topic ?? url.searchParams.get('topic')));
     if (!topic) throw new HttpError(400, 'Unknown question');
-    const question = url.searchParams.get('question') || topic.questions[0];
+    const question = url.searchParams.get('question') || (parent ? '' : topic.questions[0]);
+    if (!question) throw new HttpError(400, 'Unknown question');
     const seconds = Number(url.searchParams.get('seconds')) || 0;
 
     const body = await readBody(req, MAX_BODY);
@@ -134,7 +139,7 @@ export function createApp({
       await unlink(inData(audio));
       audio = `${id}.m4a`;
     } catch (e) { console.warn('kept WAV:', e.message); }
-    return save({ id, topic: topic.id, question, seconds, createdAt: now.toISOString(), audio, segments: null });
+    return save({ id, ...(parent && { parent: parent.id }), topic: topic.id, question, seconds, createdAt: now.toISOString(), audio, segments: null });
   }
 
   const storyText = () => readFile(storiesFile, 'utf8').catch((e) => { if (e.code === 'ENOENT') return ''; throw e; });
@@ -179,9 +184,15 @@ export function createApp({
     const topic = (await loadTopics()).find((t) => t.id === take.topic);
     if (!topic) throw new HttpError(400, 'This topic is no longer in questions.json');
     const stories = parseStories(await storyText());
+    const spoken = (t) => (t.segments ?? []).map((s) => s.text).join(' ');
+    let thread;
+    if (take.parent) { // the main answer, then the follow-ups answered before this one
+      const earlier = (await list()).filter((t) => t.parent === take.parent && t.createdAt < take.createdAt && t.question !== take.question).reverse();
+      thread = [await load(take.parent), ...earlier].filter(spoken).map((t) => ({ question: t.question, transcript: spoken(t) }));
+    }
     const result = await reviewer({
       topic, question: take.question, seconds: take.seconds,
-      transcript: take.segments.map((s) => s.text).join(' '),
+      transcript: spoken(take), thread,
       stories: storyKeys(topic, stories).map((k) => ({ title: stories[k].title, markdown: englishOnly(stories[k].markdown) })),
     });
     const latest = await load(id); // it may have been deleted or transcribed again meanwhile
@@ -221,8 +232,11 @@ export function createApp({
       case 'POST takes/:id/review': return reviewTake(id);
       case 'DELETE takes/:id': { // recoverable: files move to data/trash
         const take = await load(id);
+        const followUps = (await list()).filter((t) => t.parent === id);
         await mkdir(inData('trash'), { recursive: true });
-        for (const name of [`${id}.json`, take.audio]) await rename(inData(name), inData(`trash/${name}`));
+        for (const t of [...followUps, take]) {
+          for (const name of [`${t.id}.json`, t.audio]) await rename(inData(name), inData(`trash/${name}`));
+        }
         return { ok: true };
       }
       default: throw new HttpError(404, 'not found');
