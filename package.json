@@ -8,6 +8,7 @@
   "scripts": {
     "build": "mkdir -p bin && swiftc -O -parse-as-library -o bin/transcribe native/transcribe.swift",
     "start": "node server.js --open",
+    "app": "zsh scripts/build-app.sh",
     "test": "node --test"
   },
   "engines": {

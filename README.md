@@ -36,6 +36,18 @@ Your browser opens http://localhost:4173. There is nothing to `npm install`. The
 
 You can also double-click `start.command` in Finder.
 
+### Use it as a Mac app
+
+To get a regular app with its own window and Dock icon, run this once in the repo folder:
+
+```bash
+npm run app
+```
+
+It builds **BQ Practice.app** into `~/Applications`, so you can open it from Spotlight or Launchpad, or keep it in the Dock. The app starts the server when it opens and stops it when you quit. If `npm start` is already running, the app uses that server instead.
+
+The app runs the code and your data from this folder, with the `node` you build it with. After you move the folder or switch Node versions, run `npm run app` again. The first time you record, macOS asks whether **BQ Practice** may use the microphone.
+
 ### Turn on AI feedback
 
 Copy `.env.example` to `.env` and add a [DeepSeek API key](https://platform.deepseek.com). Everything else works without one.
@@ -94,6 +106,7 @@ Lines that contain Chinese characters in a story are treated as study notes: the
 | `server.js` | Local Node server: saves recordings, runs the transcriber, edits stories |
 | `review.js` | DeepSeek prompt and request |
 | `native/transcribe.swift` | Command-line tool around Apple's SpeechTranscriber |
+| `native/app.swift`, `scripts/build-app.sh` | The Mac app: a window around the page that starts and stops the server |
 
 Run the tests with `npm test`.
 
