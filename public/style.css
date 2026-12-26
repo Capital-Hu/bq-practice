@@ -40,7 +40,10 @@ kbd { font: 12px ui-monospace, monospace; opacity: .75; margin-left: 6px; }
 .spread { justify-content: space-between; }
 .clock { font: 500 22px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .clock.over { color: var(--rec); }
-meter { width: 150px; height: 12px; }
+.level { width: 150px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); }
+.level div { width: 0; height: 100%; background: light-dark(#2e9e4f, #30d158); transition: width 0.1s linear; }
+.volume { display: inline-flex; align-items: center; gap: 6px; }
+.volume input { width: 100px; accent-color: var(--accent); }
 section { margin-top: 32px; }
 section > .row { margin-bottom: 12px; }
 

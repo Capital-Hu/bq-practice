@@ -8,7 +8,7 @@ It runs on your Mac. The question bank follows Amazon's Leadership Principles, a
 
 ## Features
 
-- **Hear the question, as in a real interview.** The text and the topic stay hidden until you ask for them or finish answering.
+- **Hear the question, as in a real interview.** The text and the topic stay hidden until you ask for them or finish answering. You can choose the voice and its volume.
 - **Questions come up in realistic proportions.** There are 29 topics and 134 questions, drawn by weight.
 - **Record and replay.** Every take is kept, so you can compare today's answer with last week's.
 - **Offline transcription.** It uses the speech model built into macOS. Click a sentence to hear it.

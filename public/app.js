@@ -74,6 +74,9 @@ const locked = () => state.phase !== 'idle' || state.unsaved !== null;
 const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Fred|Good News|Jester|Junior|Kathy|Organ|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox)$/;
 const voices = () => speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en') && v.localService && !NOVELTY.test(v.name));
 
+/** The volume slider's position, 5 to 100. */
+const volume = () => Number(localStorage.getItem('volume')) || 100;
+
 /** Read the question aloud with the chosen voice, or the first good built-in one. */
 function speak() {
   if (locked() || !state.current) return;
@@ -81,10 +84,18 @@ function speak() {
   const list = voices();
   const said = new SpeechSynthesisUtterance(state.current.question);
   said.lang = 'en-US';
+  said.volume = (volume() / 100) ** 2; // squared, so the slider sounds even to the ear
   said.voice = list.find((v) => v.name === localStorage.getItem('voice'))
     ?? list.find((v) => /premium|enhanced/i.test(v.name)) ?? list.find((v) => v.name.startsWith('Samantha')) ?? null;
   said.onerror = (e) => { if (!['canceled', 'interrupted'].includes(e.error)) toast('Could not play the question. Click “Show question” to read it.'); };
   speechSynthesis.speak(said);
+}
+
+/** Speech can't change volume midway, so letting go of the slider plays the question again. */
+function volumeSlider() {
+  return h('label', { class: 'muted volume' }, 'Volume ',
+    h('input', { type: 'range', min: 5, max: 100, step: 5, value: volume(),
+      oninput: (e) => localStorage.setItem('volume', e.target.value), onchange: speak }));
 }
 
 function voicePicker() {
@@ -138,7 +149,11 @@ function tick() {
   el.classList.toggle('over', seconds > (recorder.parent ? FOLLOW_UP_SECONDS : TARGET_SECONDS));
   const samples = new Float32Array(recorder.analyser.fftSize);
   recorder.analyser.getFloatTimeDomainData(samples);
-  $('level').value = Math.min(1, Math.sqrt(samples.reduce((s, x) => s + x * x, 0) / samples.length) * 5);
+  const rms = Math.sqrt(samples.reduce((s, x) => s + x * x, 0) / samples.length);
+  // Decibels, as on any recorder: -50 dB is empty and -10 dB is full. On a linear scale normal speech barely moves the bar.
+  const percent = Math.round(Math.max(0, Math.min(1, (20 * Math.log10(rms) + 50) / 40)) * 100);
+  $('level').setAttribute('aria-valuenow', percent);
+  $('level').firstChild.style.width = `${percent}%`;
 }
 
 function stopRecording() {
@@ -568,7 +583,8 @@ function practiceView() {
   const controls = phase === 'recording'
     ? [h('button', { class: 'record', id: 'record', onclick: stopRecording }, 'Stop', h('kbd', {}, 'R')),
        h('span', { class: 'clock', id: 'clock' }, '0:00'),
-       h('meter', { id: 'level', min: 0, max: 1, value: 0, 'aria-label': 'Microphone level' })]
+       // Not a <meter>: the Mac app's WebKit doesn't redraw one when its value changes.
+       h('div', { class: 'level', role: 'meter', 'aria-label': 'Microphone level', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0, id: 'level' }, h('div'))]
     : state.unsaved && phase === 'idle'
       ? [h('button', { class: 'record', onclick: upload }, 'Save again'),
          h('button', { onclick: () => { if (confirm('Discard this unsaved recording?')) { state.unsaved = null; render(); } } }, 'Discard')]
@@ -582,7 +598,7 @@ function practiceView() {
     h('div', { class: 'card prompt' },
       h('div', { class: 'row spread' },
         show.topic ? h('p', { class: 'muted' }, `${topic.title} · ${topic.lp}`) : h('button', { class: 'link', onclick: () => reveal('topic') }, 'Show topic'),
-        voicePicker()),
+        h('div', { class: 'row' }, volumeSlider(), voicePicker())),
       parent && h('p', { class: 'row' }, h('strong', {}, 'Follow-up question'),
         h('button', { class: 'link', onclick: backToMain, disabled: locked() }, 'Back to main question')),
       show.question ? h('h1', {}, question) : h('h1', { class: 'hidden-question' }, h('button', { class: 'link', onclick: () => reveal('question') }, 'Show question')),
