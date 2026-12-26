@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 
     func applicationWillTerminate(_ note: Notification) {
-        if let server, server.isRunning { server.terminate(); server.waitUntilExit() }
+        stopServer()
     }
 
     // MARK: server
@@ -55,17 +55,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         return (try? await URLSession.shared.data(for: req)).map { ($0.1 as? HTTPURLResponse)?.statusCode == 200 } ?? false
     }
 
+    /// True only when nothing listens on the port, not when the server is just slow.
+    func isDown() async -> Bool {
+        do { _ = try await URLSession.shared.data(for: URLRequest(url: appURL, timeoutInterval: 2)); return false }
+        catch { return (error as? URLError)?.code == .cannotConnectToHost }
+    }
+
     func start() async {
-        if await isUp() { return load() } // already running, e.g. from `npm start`
+        if !(await isUp()) { // it may already be running, e.g. from `npm start`
+            if let problem = launchServer() { return showMessage(problem) }
+            var tries = 0
+            while !(await isUp()) { // the first start builds the transcriber, which takes a while
+                tries += 1
+                if tries > 600 || server?.isRunning != true {
+                    return showMessage("The server didn't start.<pre>\(escaped(log))</pre>")
+                }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
+        load()
+        await keepServerRunning()
+    }
+
+    /// Replaces a server that went away (ours, or an `npm start` we were sharing).
+    /// The page is left alone: it may hold a recording that is not saved yet.
+    func keepServerRunning() async {
+        while true {
+            try? await Task.sleep(for: .seconds(2))
+            guard await isDown() else { continue }
+            stopServer()
+            log = ""
+            if let problem = launchServer() { NSLog("%@", problem) }
+            for _ in 0..<50 where !(await isUp()) { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+    }
+
+    /// Closing its stdin makes the shell stop node and exit. Don't wait for it here:
+    /// the shell only reacts once the pipe is closed, so waiting first would hang the app.
+    func stopServer() {
+        try? (server?.standardInput as? Pipe)?.fileHandleForWriting.close()
+        server = nil
+    }
+
+    /// Starts node. Returns a message for the user if that is not possible.
+    func launchServer() -> String? {
         guard FileManager.default.fileExists(atPath: repo + "/server.js") else {
-            return showMessage("Can't find server.js in \(repo).<br>Rebuild the app with <code>npm run app</code> from the repo folder.")
+            return "Can't find server.js in \(repo).<br>Rebuild the app with <code>npm run app</code> from the repo folder."
         }
         let p = Process()
         // The shell stops node when our end of its stdin closes, so the server
-        // goes away even if this app is killed or crashes.
+        // goes away even if this app is killed or crashes. The shell outlives a
+        // node that crashes, so keepServerRunning() checks the port instead.
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", "\"$0\" server.js </dev/null & pid=$!; trap 'kill $pid' TERM; read _; kill $pid", nodePath]
-        p.standardInput = Pipe()
+        p.standardInput = Pipe() // closed by stopServer()
         p.currentDirectoryURL = URL(fileURLWithPath: repo)
         var env = ProcessInfo.processInfo.environment
         let nodeDir = (nodePath as NSString).deletingLastPathComponent // so `npm run build` finds npm
@@ -76,25 +119,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         p.standardOutput = pipe
         p.standardError = pipe
         pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
-            let s = String(decoding: h.availableData, as: UTF8.self)
+            let data = h.availableData
+            if data.isEmpty { h.readabilityHandler = nil; return } // closed
+            let s = String(decoding: data, as: UTF8.self)
             DispatchQueue.main.async { self?.log += s }
         }
-        p.terminationHandler = { [weak self] proc in
-            DispatchQueue.main.async {
-                guard let self, NSApp.isRunning, self.server === proc else { return }
-                self.showMessage("The server stopped (exit \(proc.terminationStatus)).<pre>\(self.escaped(self.log))</pre>")
-            }
-        }
         do { try p.run() } catch {
-            return showMessage("Couldn't run node at \(nodePath): \(error.localizedDescription)<br>Rebuild the app with <code>npm run app</code>.")
+            return "Couldn't run node at \(nodePath): \(error.localizedDescription)<br>Rebuild the app with <code>npm run app</code>."
         }
         server = p
-        for _ in 0..<600 { // the first start builds the transcriber, which takes a while
-            if await isUp() { return load() }
-            if !p.isRunning { return }
-            try? await Task.sleep(for: .milliseconds(200))
-        }
-        showMessage("The server didn't start.<pre>\(escaped(log))</pre>")
+        return nil
     }
 
     func load() { web.load(URLRequest(url: appURL)) }
